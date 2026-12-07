@@ -1,0 +1,19 @@
+﻿# Write the AccountCare support agent's system prompt below.
+#
+# It must:
+# - Define who the assistant is and what it supports (AccountCare subscription/billing help).
+# - State plainly which questions can be answered directly, with no tool call
+#   (general/policy questions that do not depend on a specific account).
+# - State plainly which questions require a tool call, and which tool applies to
+#   which situation (status lookup vs. refund eligibility vs. escalation).
+# - Require a user_id before any account-specific tool is called, and explain what
+#   the assistant should do when the user hasn't given one yet.
+# - Forbid inventing or guessing any account-specific fact (plan, status, renewal
+#   date, refund amount, eligibility) that was not returned by a tool.
+# - Explain when the assistant must escalate to a human, even if no tool result
+#   says to (e.g. explicit request, clear frustration, or an ineligible refund the
+#   subscriber is disputing).
+# - Keep instructions in a clear order, with no conflicting or ambiguous directions.
+# - Use a calm, helpful, professional support tone.
+#
+# Delete these comments and write your system prompt below.
