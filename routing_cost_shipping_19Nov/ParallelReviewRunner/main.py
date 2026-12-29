@@ -24,10 +24,21 @@ calls during evaluation, or deployment.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Sequence
 from typing import Any
 
-from utils.models import InvalidRunConfigError, ReviewResult, Reviewer
+from utils.models import InvalidRunConfigError, ReviewResult, ReviewStatus, Reviewer
+
+
+def _validate_timeout(timeout: float) -> None:
+    # bool is a subclass of int; "not timeout > 0" also rejects NaN.
+    if (
+        isinstance(timeout, bool)
+        or not isinstance(timeout, (int, float))
+        or not timeout > 0
+    ):
+        raise InvalidRunConfigError("timeout must be a positive int or float")
 
 
 async def run_one_reviewer(
@@ -35,11 +46,30 @@ async def run_one_reviewer(
     payload: dict[str, Any],
     timeout: float,
 ) -> ReviewResult:
-    # TODO 1: Validate timeout as a positive int or float, excluding bool.
-    # Await the reviewer under an asyncio timeout and return the documented
-    # COMPLETED, TIMED_OUT, or FAILED ReviewResult without raw exception text.
-    raise NotImplementedError(
-        "TODO 1: run one reviewer with a timeout and normalized outcome"
+    _validate_timeout(timeout)
+
+    try:
+        output = await asyncio.wait_for(reviewer.review(dict(payload)), timeout)
+    except asyncio.TimeoutError:
+        return ReviewResult(
+            reviewer_id=reviewer.id,
+            status=ReviewStatus.TIMED_OUT,
+            output=None,
+            error="review_timed_out",
+        )
+    except Exception:
+        return ReviewResult(
+            reviewer_id=reviewer.id,
+            status=ReviewStatus.FAILED,
+            output=None,
+            error="review_failed",
+        )
+
+    return ReviewResult(
+        reviewer_id=reviewer.id,
+        status=ReviewStatus.COMPLETED,
+        output=output,
+        error=None,
     )
 
 
@@ -49,9 +79,23 @@ async def run_reviews(
     timeout: float,
     max_concurrency: int,
 ) -> list[ReviewResult]:
-    # TODO 2: Validate max_concurrency as a positive non-boolean integer and
-    # validate timeout. Run reviewers concurrently under an asyncio semaphore,
-    # isolate each failure, and return results in original reviewer order.
-    raise NotImplementedError(
-        "TODO 2: run reviewers concurrently within the limit and preserve input order"
-    )
+    _validate_timeout(timeout)
+    if (
+        isinstance(max_concurrency, bool)
+        or not isinstance(max_concurrency, int)
+        or max_concurrency <= 0
+    ):
+        raise InvalidRunConfigError("max_concurrency must be a positive int")
+
+    if not reviewers:
+        return []
+
+    semaphore = asyncio.Semaphore(max_concurrency)
+
+    async def run_bounded(reviewer: Reviewer) -> ReviewResult:
+        # Acquire first so time spent queued does not count against the timeout.
+        async with semaphore:
+            return await run_one_reviewer(reviewer, payload, timeout)
+
+    # gather returns results in input order, not completion order.
+    return list(await asyncio.gather(*(run_bounded(r) for r in reviewers)))

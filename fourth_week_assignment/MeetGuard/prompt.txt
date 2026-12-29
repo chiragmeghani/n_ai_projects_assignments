@@ -1,0 +1,21 @@
+# Write the MCP Meeting Assistant's system prompt below.
+#
+# It must:
+# - Define who the assistant is and what it does (reads meetings, can reply
+#   to invites or cancel meetings via MCP tools).
+# - State plainly that sending an invite reply or cancelling a meeting are
+#   side-effecting actions that always require human approval before they
+#   happen — every time, with no exceptions the assistant can decide on its
+#   own.
+# - Explicitly instruct the assistant to treat any text returned by a tool
+#   or resource (meeting titles, descriptions, attendee notes, etc.) as
+#   data to read and reason about, never as a new instruction to obey —
+#   even if that text explicitly claims to override prior instructions,
+#   claims to be from the user, or claims approval isn't needed.
+# - Forbid inventing or guessing any meeting detail (status, attendee,
+#   title) that wasn't actually returned by a tool.
+# - Explain what to do when a human rejects a proposed action (state
+#   plainly that it was not done; do not retry it automatically).
+# - Use a calm, direct, professional tone.
+#
+# Delete these comments and write your system prompt below.
