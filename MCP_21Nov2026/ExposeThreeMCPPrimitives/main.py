@@ -35,30 +35,17 @@ mcp = FastMCP("Equipment Workshop")
 
 @mcp.resource("equipment://catalog")
 def equipment_catalog() -> str:
-    # TODO 1: Keep this function registered at equipment://catalog. Return
-    # json.dumps(catalogue_payload(), sort_keys=True) so hosts receive the full,
-    # deterministic catalogue without mutating the supplied data.
-    raise NotImplementedError(
-        "TODO 1: return the complete equipment catalogue as stable JSON"
-    )
+    return json.dumps(catalogue_payload(), sort_keys=True)
 
 
 @mcp.tool
 def check_availability(equipment_id: str) -> dict:
-    # TODO 2: Keep the typed equipment_id: str parameter and return exactly
-    # availability_payload(equipment_id) for both known and unknown IDs.
-    raise NotImplementedError(
-        "TODO 2: expose the supplied availability result through the typed MCP tool"
-    )
+    return availability_payload(equipment_id)
 
 
 @mcp.prompt
 def maintenance_prompt(equipment_id: str) -> str:
-    # TODO 3: Keep the typed equipment_id: str parameter and return
-    # MAINTENANCE_TEMPLATE.format(equipment_id=equipment_id).
-    raise NotImplementedError(
-        "TODO 3: format the supplied maintenance prompt with the requested ID"
-    )
+    return MAINTENANCE_TEMPLATE.format(equipment_id=equipment_id)
 
 
 if __name__ == "__main__":

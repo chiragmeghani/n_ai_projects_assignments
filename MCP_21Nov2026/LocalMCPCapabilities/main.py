@@ -45,27 +45,68 @@ from utils.models import (
 
 
 def build_server_params(server_path: str) -> StdioTransport:
-    # TODO 1: Return a FastMCP StdioTransport with command=sys.executable and args
-    # containing only server_path. Do not add shell flags or another command.
-    raise NotImplementedError(
-        "TODO 1: build exact stdio server parameters for the supplied Python script"
-    )
+    return StdioTransport(command=sys.executable, args=[server_path])
 
 
 async def discover_capabilities(session) -> CapabilitySet:
-    # TODO 2: Await list_resources, list_tools, and list_prompts. Preserve each
-    # returned order in CapabilitySet and raise MissingCapabilityError when any
-    # required resource URI, tool name, or prompt name is absent.
-    raise NotImplementedError(
-        "TODO 2: discover all MCP primitive types and verify required capabilities"
+    capabilities = CapabilitySet(
+        resources=tuple(str(resource.uri) for resource in await session.list_resources()),
+        tools=tuple(str(tool.name) for tool in await session.list_tools()),
+        prompts=tuple(str(prompt.name) for prompt in await session.list_prompts()),
     )
+
+    missing = [
+        identifier
+        for identifier, discovered in (
+            (REQUIRED_RESOURCE, capabilities.resources),
+            (REQUIRED_TOOL, capabilities.tools),
+            (REQUIRED_PROMPT, capabilities.prompts),
+        )
+        if identifier not in discovered
+    ]
+    if missing:
+        raise MissingCapabilityError(f"Missing required capabilities: {', '.join(missing)}")
+
+    return capabilities
 
 
 async def execute_request(session, request: MCPRequest) -> MCPResult:
-    # TODO 3: Dispatch only declared resource, tool, and prompt requests through
-    # the matching session method and arguments. Normalize content with
-    # collect_text while preserving primitive and identifier. Unknown requests
-    # return ok=False/error="unknown_capability" without touching the session.
-    raise NotImplementedError(
-        "TODO 3: execute one declared MCP request and normalize its text result"
+    try:
+        primitive = PrimitiveType(request.primitive)
+    except ValueError:
+        primitive = request.primitive
+
+    supported = {
+        PrimitiveType.RESOURCE: REQUIRED_RESOURCE,
+        PrimitiveType.TOOL: REQUIRED_TOOL,
+        PrimitiveType.PROMPT: REQUIRED_PROMPT,
+    }
+    if not isinstance(primitive, PrimitiveType) or request.identifier != supported[primitive]:
+        return MCPResult(
+            ok=False,
+            primitive=primitive,
+            identifier=request.identifier,
+            content=(),
+            error="unknown_capability",
+        )
+
+    if primitive is PrimitiveType.RESOURCE:
+        blocks = await session.read_resource(request.identifier)
+    elif primitive is PrimitiveType.TOOL:
+        response = await session.call_tool(request.identifier, request.arguments)
+        blocks = response.content
+    else:
+        response = await session.get_prompt(request.identifier, request.arguments)
+        # A prompt message usually wraps its text in a content block.
+        blocks = [
+            message if isinstance(message.content, str) else message.content
+            for message in response.messages
+        ]
+
+    return MCPResult(
+        ok=True,
+        primitive=primitive,
+        identifier=request.identifier,
+        content=collect_text(blocks),
+        error=None,
     )

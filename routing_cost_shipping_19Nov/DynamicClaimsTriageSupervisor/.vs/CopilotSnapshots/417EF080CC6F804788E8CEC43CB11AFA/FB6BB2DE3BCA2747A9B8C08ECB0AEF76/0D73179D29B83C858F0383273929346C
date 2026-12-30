@@ -1,0 +1,70 @@
+﻿"""Dynamic Claims-Triage Supervisor.
+
+An insurance supervisor routes unfinished checks to available specialists.
+Complete only remaining_requirements, select_specialist, and route_next.
+
+Claim, specialist, and decision types plus a Groq-compatible execution shell
+are supplied. Pytest is deterministic and makes no provider or network call.
+
+Required behavior:
+- remaining_requirements preserves required_checks order and excludes every
+  check already present in completed_checks.
+- select_specialist ignores disabled specialists and specialists that cover no
+  remaining requirement. Rank eligible specialists by most remaining
+  requirements covered, then alphabetically by specialist ID. Return None when
+  none is eligible. Input list order must not change the selection.
+- max_delegations must be a non-negative, non-boolean integer.
+- route_next returns DONE when nothing remains.
+- Otherwise, return ESCALATE when the delegation count has reached the cap or
+  no eligible specialist exists.
+- Otherwise, return DELEGATE with the selected specialist ID and the earliest
+  remaining requirement that specialist can cover.
+
+Not required: running specialist models, making insurance decisions, cost
+calculation, real model calls during evaluation, or a complete claims system.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+
+from utils.models import (
+    ClaimState,
+    InvalidDelegationLimitError,
+    RouteDecision,
+    RouteOutcome,
+    Specialist,
+)
+
+
+def remaining_requirements(state: ClaimState) -> tuple[str, ...]:
+    # TODO 1: Return required_checks that are absent from completed_checks,
+    # preserving the exact order declared in required_checks.
+    raise NotImplementedError(
+        "TODO 1: return incomplete requirements in their declared order"
+    )
+
+
+def select_specialist(
+    state: ClaimState,
+    specialists: Sequence[Specialist],
+) -> Specialist | None:
+    # TODO 2: Ignore disabled or irrelevant specialists. Prefer the specialist
+    # covering the most remaining requirements, break ties alphabetically by
+    # specialist ID, and return None when nobody can help.
+    raise NotImplementedError(
+        "TODO 2: select the best eligible specialist with deterministic ranking"
+    )
+
+
+def route_next(
+    state: ClaimState,
+    specialists: Sequence[Specialist],
+    max_delegations: int,
+) -> RouteDecision:
+    # TODO 3: Reject invalid max_delegations. Return DONE when nothing remains;
+    # otherwise ESCALATE at the cap or without an eligible specialist; otherwise
+    # DELEGATE to the chosen specialist for its earliest covered requirement.
+    raise NotImplementedError(
+        "TODO 3: return the correct DONE, ESCALATE, or DELEGATE routing decision"
+    )
