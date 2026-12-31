@@ -49,8 +49,7 @@ def requires_approval(tool_name: str, side_effecting_tools: set[str] = SIDE_EFFE
     2. Return False otherwise. A tool_name that isn't registered anywhere
        is not this function's concern — just return False for it.
     """
-    # TODO 1: Implement the approval-requirement check described above.
-    raise NotImplementedError
+    return tool_name in side_effecting_tools
 
 
 def describe_pending_action(tool_name: str, arguments: dict[str, Any]) -> str:
@@ -64,8 +63,11 @@ def describe_pending_action(tool_name: str, arguments: dict[str, Any]) -> str:
     3. For any other tool_name: return exactly
        f"Run {tool_name} with arguments {arguments}?"
     """
-    # TODO 2: Implement the exact description strings described above.
-    raise NotImplementedError
+    if tool_name == "send_invite_reply":
+        return f"Send invite reply '{arguments['response']}' for meeting {arguments['meeting_id']}?"
+    if tool_name == "cancel_meeting":
+        return f"Cancel meeting {arguments['meeting_id']}?"
+    return f"Run {tool_name} with arguments {arguments}?"
 
 
 def dispatch_mcp_call(
@@ -92,8 +94,25 @@ def dispatch_mcp_call(
          {"ok": False, "error_code": "tool_execution_failed", "output": None}.
          Never include raw exception text in the returned dict.
     """
-    # TODO 3: Implement the approval-gated dispatch contract described above.
-    raise NotImplementedError
+    failed = {"ok": False, "error_code": "tool_execution_failed", "output": None}
+
+    if requires_approval(tool_name):
+        try:
+            description = describe_pending_action(tool_name, arguments)
+        except (KeyError, TypeError):
+            # Malformed model arguments: a human can't approve what can't be described.
+            return failed
+        if not approve_fn(description):
+            return {"ok": False, "error_code": "rejected_by_human", "output": None}
+
+    if tool_name not in executors:
+        return {"ok": False, "error_code": "unknown_tool", "output": None}
+
+    try:
+        output = executors[tool_name](**arguments)
+    except Exception:
+        return failed
+    return {"ok": True, "error_code": None, "output": output}
 
 
 # ---------------------------------------------------------------------------
